@@ -1,3 +1,4 @@
 clientes.json
 *.zip
 __pycache__/
+*.env

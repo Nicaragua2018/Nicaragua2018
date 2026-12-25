@@ -36,7 +36,20 @@
       "correo_cc": "Project Manager",
       "notas": [
         "Requisitos del cliente, direcciones que suelen venir mal, firma del correo, etc."
-      ]
+      ],
+      "nombre_corto": "Cliente Uno",
+      "alias": [
+        "cliente uno",
+        "uno"
+      ],
+      "firma": [
+        "Juan Perez",
+        "Mi Empresa LLC",
+        "305 000 0000"
+      ],
+      "direcciones_dudosas": {
+        "100 SW 1 St": "1000 SW 1 St"
+      }
     },
     "cliente2": {
       "titulo": "Otra Razon Social  -  Juan Perez",
@@ -57,7 +70,17 @@
       "correo_cc": null,
       "notas": [
         "Firma del correo: Juan Perez / 305 000 0000"
-      ]
+      ],
+      "nombre_corto": "Cliente Dos",
+      "alias": [
+        "cliente dos",
+        "dos"
+      ],
+      "firma": [
+        "Juan Perez",
+        "305 000 0000"
+      ],
+      "direcciones_dudosas": {}
     }
   }
 }
