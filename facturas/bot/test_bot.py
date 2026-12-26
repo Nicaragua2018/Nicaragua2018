@@ -99,10 +99,32 @@ class Conversacion(unittest.TestCase):
         self.tg = FakeTelegram()
         self.bot = fb.Bot(self.tg, CLIENTS, allowed={111}, admin=999, state_path=os.path.join(TMP, "estado_bot.json"))
 
-    def test_no_autorizado(self):
+    def test_desconocido_pide_permiso_y_admin_autoriza(self):
         self.bot.handle(msg(222, NOTA))
-        self.assertIn("No estás autorizado", self.tg.last()[2])
-        self.assertIn("222", self.tg.last()[2])
+        to_222 = [s for s in self.tg.sent if s[0] == "msg" and s[1] == 222]
+        self.assertIn("Le pedí permiso", to_222[-1][2])
+        req = [s for s in self.tg.sent if s[0] == "msg" and s[1] == 999][-1]
+        self.assertIn("quiere usar el bot", req[2])
+        self.assertEqual(req[3][0][0][1], "auth:222")
+        self.bot.handle(btn(111, "auth:222"))   # 111 no es admin: no puede autorizar
+        self.assertNotIn(222, self.bot.allowed)
+        self.bot.handle(btn(999, "auth:222"))
+        self.assertIn(222, self.bot.allowed)
+        self.assertIn("Ya puedes usar el bot", [s for s in self.tg.sent if s[1] == 222][-1][2])
+
+    def test_primero_queda_de_admin(self):
+        path = os.path.join(TMP, "estado_nuevo.json")
+        tg = FakeTelegram()
+        bot = fb.Bot(tg, CLIENTS, allowed=set(), admin=None, state_path=path)
+        bot.handle(msg(555, "hola"))
+        self.assertEqual(bot.admin, 555)
+        self.assertIn("quedaste como administrador", tg.sent[0][2])
+        bot2 = fb.Bot(tg, CLIENTS, allowed=set(), admin=None, state_path=path)  # tras reinicio
+        self.assertEqual(bot2.admin, 555)
+        bot2.handle(msg(666, "hola"))
+        self.assertNotIn(666, bot2.allowed)
+        self.assertIn("Le pedí permiso", [x for x in tg.sent if x[1] == 666][-1][2])
+        self.assertIn("auth:666", str([x for x in tg.sent if x[1] == 555][-1][3]))
 
     def test_flujo_completo(self):
         self.bot.handle(msg(111, NOTA))

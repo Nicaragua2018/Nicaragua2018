@@ -7,8 +7,9 @@ scripts/invoice.py. No usa OpenRouter ni ningún modelo: no gasta saldo.
 
 Configuración por variables de entorno (ver facturas-bot.env.example):
   TELEGRAM_TOKEN      token del bot (de @BotFather)
-  ALLOWED_USER_IDS    IDs de Telegram autorizados, separados por coma
-  ADMIN_CHAT_ID       (opcional) chat que recibe copia de cada invoice
+  ALLOWED_USER_IDS    (opcional) IDs de Telegram autorizados, separados por coma
+  ADMIN_CHAT_ID       (opcional) administrador: recibe copias y autoriza a otros.
+                      Si no se pone, el primero que le escribe al bot queda de administrador.
   FACTURAS_CLIENTES   (opcional) ruta a clientes.json
   FACTURAS_DIR        (opcional) carpeta de salida, por defecto ~/facturas
   BOT_TZ              (opcional) zona horaria para la fecha, por defecto America/New_York
@@ -288,22 +289,27 @@ HELP = ("👋 Hola. Mándame la nota del trabajo como siempre y te devuelvo el i
 
 class Bot:
     def __init__(self, tg, clients, allowed, admin=None, state_path=None):
-        self.tg, self.clients, self.allowed, self.admin = tg, clients, allowed, admin
+        self.tg, self.clients, self.allowed, self.admin = tg, clients, set(allowed), admin
         self.state_path = state_path
         self.pending = {}   # chat -> borrador esperando confirmación
         self.done = {}      # chat -> (resultado, borrador) del último invoice, para el correo
+        self.requested = set()  # usuarios que ya pidieron permiso
         if state_path and os.path.exists(state_path):
             try:
                 s = json.load(open(state_path))
                 self.pending = {int(k): v for k, v in s.get("pending", {}).items()}
                 self.done = {int(k): v for k, v in s.get("done", {}).items()}
+                self.allowed |= {int(x) for x in s.get("allowed", [])}
+                if self.admin is None and s.get("admin"): self.admin = int(s["admin"])
             except Exception:
                 pass
+        if self.admin: self.allowed.add(self.admin)
 
     def save(self):
         if not self.state_path: return
         tmp = self.state_path + ".tmp"
-        with open(tmp, "w") as f: json.dump({"pending": self.pending, "done": self.done}, f, ensure_ascii=False)
+        with open(tmp, "w") as f: json.dump({"pending": self.pending, "done": self.done, "admin": self.admin,
+                                     "allowed": sorted(self.allowed)}, f, ensure_ascii=False)
         os.replace(tmp, self.state_path)
 
     # --- botones
@@ -328,7 +334,7 @@ class Bot:
             if text.startswith("/id"):
                 return self.tg.send(chat, f"Tu ID de Telegram es {user}.")
             if user not in self.allowed:
-                return self.tg.send(chat, f"No estás autorizado para usar este bot. Tu ID es {user}: pásaselo al administrador.")
+                return self.on_stranger(chat, user, m.get("from", {}))
             return self.on_text(chat, text)
         if "callback_query" in upd:
             q = upd["callback_query"]; user = q["from"]["id"]
@@ -336,7 +342,41 @@ class Bot:
             if user not in self.allowed:
                 return self.tg.answer(q["id"], "No autorizado")
             self.tg.answer(q["id"])
-            return self.on_button(chat, q.get("data", ""))
+            data = q.get("data", "")
+            if data.startswith(("auth:", "deny:")):
+                return self.on_auth(chat, user, data)
+            return self.on_button(chat, data)
+
+    def on_stranger(self, chat, user, who):
+        """Alguien no autorizado escribe: el primero queda de administrador; los demás piden permiso."""
+        name = " ".join(x for x in (who.get("first_name"), who.get("last_name")) if x) or str(user)
+        if self.admin is None and not self.allowed:
+            self.admin = user; self.allowed.add(user); self.save()
+            self.tg.send(chat, f"✅ {name}, quedaste como administrador de este bot. Recibirás una copia de cada "
+                               "invoice y los avisos de error. Cuando otra persona le escriba al bot, te llegará "
+                               "un botón para autorizarla.")
+            return self.on_text(chat, "/start")
+        if user in self.requested:
+            return self.tg.send(chat, "⏳ Ya le pedí permiso al administrador. Te aviso cuando te autorice.")
+        self.requested.add(user)
+        self.tg.send(chat, "👋 Hola. Le pedí permiso al administrador para que puedas usar este bot. Te aviso cuando te autorice.")
+        if self.admin:
+            self.tg.send(self.admin, f"🔔 {name} (ID {user}) quiere usar el bot de facturas.",
+                         [[(f"✅ Autorizar a {name}", f"auth:{user}"), ("🚫 No", f"deny:{user}")]])
+
+    def on_auth(self, chat, user, data):
+        if user != self.admin:
+            return self.tg.send(chat, "Solo el administrador puede autorizar personas.")
+        action, _, target = data.partition(":")
+        target = int(target)
+        self.requested.discard(target)
+        if action == "auth":
+            self.allowed.add(target); self.save()
+            self.tg.send(chat, "✅ Autorizado. Ya puede usar el bot.")
+            first = next(iter(self.clients.values()), {}).get("nombre_corto", "Cliente")
+            return self.tg.send(target, "✅ Ya puedes usar el bot.\n\n" + HELP.replace("{cliente}", first))
+        self.tg.send(chat, "Listo, no lo autoricé.")
+        return self.tg.send(target, "El administrador no autorizó el acceso a este bot.")
 
     def on_text(self, chat, text):
         low = text.lower()
@@ -438,8 +478,8 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     tg = Telegram(token)
     bot = Bot(tg, clients, allowed, admin, os.path.join(out_dir, "bot_estado.json"))
-    if not allowed:
-        print("Aviso: ALLOWED_USER_IDS está vacío; nadie podrá usar el bot. Escríbele /id para ver tu ID.", flush=True)
+    if not bot.admin:
+        print("Sin administrador todavía: la primera persona que le escriba al bot quedará como administrador.", flush=True)
     print("Bot de facturas iniciado", flush=True)
     offset, wait = None, 1
     while True:
