@@ -1,0 +1,15 @@
+[Unit]
+Description=Bot de Telegram para invoices (sin IA)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=CAMBIAR_USUARIO
+EnvironmentFile=/etc/facturas-bot.env
+ExecStart=/usr/bin/python3 /opt/facturas/bot/facturas_bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

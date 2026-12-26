@@ -1,0 +1,86 @@
+{
+  "emisor": {
+    "nombre": "Juan Perez",
+    "telefono": "305 000 0000",
+    "email": "juan@example.com"
+  },
+  "clientes": {
+    "cliente1": {
+      "titulo": "Mi Empresa LLC  -  Juan Perez",
+      "emisor_nombre": "Mi Empresa LLC",
+      "emisor_empresa": "Mi Empresa LLC",
+      "para": [
+        [
+          "[Name]",
+          "CLIENTE UNO INC"
+        ],
+        [
+          "[Address]",
+          "100 Main St"
+        ],
+        [
+          "[City, State, ZIP]",
+          "Miami, FL 33101"
+        ],
+        [
+          "[e-mail]",
+          "accounting@example.com"
+        ],
+        [
+          "[Job site]",
+          "{jobsite}"
+        ]
+      ],
+      "archivo": "CLIENTE1",
+      "correo_para": "accounting@example.com",
+      "correo_cc": "Project Manager",
+      "notas": [
+        "Requisitos del cliente, direcciones que suelen venir mal, firma del correo, etc."
+      ],
+      "nombre_corto": "Cliente Uno",
+      "alias": [
+        "cliente uno",
+        "uno"
+      ],
+      "firma": [
+        "Juan Perez",
+        "Mi Empresa LLC",
+        "305 000 0000"
+      ],
+      "direcciones_dudosas": {
+        "100 SW 1 St": "1000 SW 1 St"
+      }
+    },
+    "cliente2": {
+      "titulo": "Otra Razon Social  -  Juan Perez",
+      "emisor_nombre": "Otra Razon Social",
+      "emisor_empresa": "",
+      "para": [
+        [
+          "[Name]",
+          "CLIENTE DOS LLC"
+        ],
+        [
+          "[Job site]",
+          "{jobsite}"
+        ]
+      ],
+      "archivo": "CLIENTE2",
+      "correo_para": "pm@example.com",
+      "correo_cc": null,
+      "notas": [
+        "Firma del correo: Juan Perez / 305 000 0000"
+      ],
+      "nombre_corto": "Cliente Dos",
+      "alias": [
+        "cliente dos",
+        "dos"
+      ],
+      "firma": [
+        "Juan Perez",
+        "305 000 0000"
+      ],
+      "direcciones_dudosas": {}
+    }
+  }
+}
